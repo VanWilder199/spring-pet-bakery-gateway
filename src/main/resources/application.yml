@@ -1,0 +1,136 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: api-gateway
+
+  cloud:
+    gateway:
+      routes:
+        # ── Auth Service ──
+        - id: auth-service
+          uri: http://localhost:8082
+          predicates:
+            - Path=/api/v1/auth/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 10
+                redis-rate-limiter.burstCapacity: 20
+                key-resolver: "#{@userKeyResolver}"
+
+        # ── Order Service (Admin) ──
+        - id: order-service-admin
+          uri: http://localhost:8080
+          predicates:
+            - Path=/api/v1/admin/orders/**
+          filters:
+            - name: AuthFilter
+              args:
+                allowedRoles:
+                  - ADMIN
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 20
+                redis-rate-limiter.burstCapacity: 40
+                key-resolver: "#{@userKeyResolver}"
+
+        # ── Order Service (Operator) ──
+        - id: order-service-operator
+          uri: http://localhost:8080
+          predicates:
+            - Path=/api/v1/operators/orders/**
+          filters:
+            - name: AuthFilter
+              args:
+                allowedRoles:
+                  - OPERATOR
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 20
+                redis-rate-limiter.burstCapacity: 40
+                key-resolver: "#{@userKeyResolver}"
+
+        # ── Order Service (User) ──
+        - id: order-service-user
+          uri: http://localhost:8080
+          predicates:
+            - Path=/api/v1/orders/**
+          filters:
+            - name: AuthFilter
+              args:
+                allowedRoles:
+                  - USER
+                  - ADMIN
+                  - OPERATOR
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 20
+                redis-rate-limiter.burstCapacity: 40
+                key-resolver: "#{@userKeyResolver}"
+
+        # ── User Service (Admin) ──
+        - id: user-service-admin
+          uri: http://localhost:8081
+          predicates:
+            - Path=/api/v1/admin/users/**
+          filters:
+            - name: AuthFilter
+              args:
+                allowedRoles:
+                  - ADMIN
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 20
+                redis-rate-limiter.burstCapacity: 40
+                key-resolver: "#{@userKeyResolver}"
+
+        # ── User Service (Operator) ──
+        - id: user-service-operator
+          uri: http://localhost:8081
+          predicates:
+            - Path=/api/v1/operators/users/**
+          filters:
+            - name: AuthFilter
+              args:
+                allowedRoles:
+                  - OPERATOR
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 20
+                redis-rate-limiter.burstCapacity: 40
+                key-resolver: "#{@userKeyResolver}"
+
+        # ── User Service (User) ──
+        - id: user-service-user
+          uri: http://localhost:8081
+          predicates:
+            - Path=/api/v1/users/**
+          filters:
+            - name: AuthFilter
+              args:
+                allowedRoles:
+                  - USER
+                  - ADMIN
+                  - OPERATOR
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 20
+                redis-rate-limiter.burstCapacity: 40
+                key-resolver: "#{@userKeyResolver}"
+
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins: "*"
+            allowedMethods: "*"
+            allowedHeaders: "*"
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+jwt:
+  secret: ${JWT_SECRET:your-256-bit-secret-key-here-must-be-at-least-256-bits-long-for-hmac-sha}
